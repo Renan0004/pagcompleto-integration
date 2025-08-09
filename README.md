@@ -1,286 +1,293 @@
-# 💳 PAGCOMPLETO - Integração de Gateway de Pagamento
+# 💳 PAGCOMPLETO - Sistema Completo de Processamento de Pagamentos
 
-Sistema de integração com o gateway de pagamento **PAGCOMPLETO**, desenvolvido em PHP 8+ com arquitetura PSR-4, tratamento robusto de erros e cobertura completa de testes.
+Sistema completo de integração com o gateway de pagamento **PAGCOMPLETO**, desenvolvido em PHP 8+ com arquitetura PSR-4, banco PostgreSQL e processamento automatizado de pedidos.
 
 ## 🚀 Características
 
-- ✅ Integração completa com API PAGCOMPLETO
-- ✅ Autenticação JWT via query string
-- ✅ Validação rigorosa de dados
-- ✅ Log detalhado de transações
-- ✅ Tratamento de erros abrangente
-- ✅ Testes unitários com 100% de cobertura
-- ✅ Arquitetura PSR-4 limpa e organizadas
+- ✅ **Sistema completo de processamento** de pedidos pendentes
+- ✅ **Integração real** com API PAGCOMPLETO 
+- ✅ **Conexão PostgreSQL** com dados reais
+- ✅ **Filtros automáticos** por loja, gateway e forma de pagamento
+- ✅ **Atualização de status** conforme retorno da API
+- ✅ **Cancelamento automático** de transações recusadas
+- ✅ **Logs detalhados** de todo o processamento
+- ✅ **Testes unitários** com cobertura abrangente
+- ✅ **Arquitetura PSR-4** limpa e escalável
 
 ## 📋 Pré-requisitos
 
-- PHP 8.0 ou superior
-- Composer
-- Extensões PHP: `json`, `curl`, `mbstring`
+- **PHP 8.0+** com extensões: `pdo`, `pgsql`, `json`, `curl`, `mbstring`
+- **PostgreSQL 12+**
+- **Composer**
 
-## 🛠️ Instalação
+## 🛠️ Instalação e Configuração
 
 ### 1. Clone e configure o projeto
 
 ```bash
-git clone <seu-repositorio>
+git clone https://github.com/Renan0004/pagcompleto-integration.git
 cd pagcompleto-integration
-```
-
-### 2. Instale as dependências
-
-```bash
 composer install
 ```
 
-### 3. Configure o ambiente
+### 2. Configure o banco PostgreSQL
+
+```sql
+-- Criar database
+CREATE DATABASE pagcompleto;
+
+-- Executar setup das tabelas
+psql -d pagcompleto -f database/setup.sql
+```
+
+### 3. Configure as variáveis de ambiente
 
 ```bash
 cp .env.example .env
 ```
 
-Edite o arquivo `.env` com suas credenciais:
+Edite o arquivo `.env`:
 
 ```env
+# PAGCOMPLETO
 PAGCOMPLETO_TOKEN=seu_token_jwt_aqui
 PAGCOMPLETO_ENDPOINT=https://apiinterna.ecompleto.com.br/exams/processTransaction
-LOG_LEVEL=info
-APP_ENV=development
+
+# PostgreSQL
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=pagcompleto
+DB_USER=postgres
+DB_PASS=postgres
 ```
 
-### 4. Crie o diretório de logs
+### 4. Teste a conexão
 
 ```bash
-mkdir -p logs
-chmod 755 logs
+php scripts/testar_conexao.php
 ```
 
-## 🎯 Uso Básico
+## 🎯 Uso do Sistema
 
-### Executar exemplo de transação
+### Processamento Automatizado de Pedidos
 
 ```bash
-php public/index.php
+# Processar todos os pedidos pendentes
+php scripts/processar_pedidos.php
 ```
 
-### Usar em seu código
+### Critérios de Processamento
 
-```php
-<?php
-require_once 'vendor/autoload.php';
+O sistema processa automaticamente apenas pedidos que atendem **TODOS** os critérios:
 
-use PagCompleto\PaymentGateway;
-use Dotenv\Dotenv;
+- ✅ **Status**: Aguardando Pagamento (`id_situacao = 1`)
+- ✅ **Forma de pagamento**: Cartão de Crédito (`id_formapagto = 3`)
+- ✅ **Gateway**: PAGCOMPLETO (`id_gateway = 1` via `lojas_gateway`)
+- ✅ **Ainda não processado**: `retorno_intermediador IS NULL`
 
-// Carregar configurações
-$dotenv = Dotenv::createImmutable(__DIR__);
-$dotenv->load();
+### Fluxo de Processamento
 
-// Instanciar gateway
-$gateway = new PaymentGateway(
-    $_ENV['PAGCOMPLETO_TOKEN'],
-    $_ENV['PAGCOMPLETO_ENDPOINT']
-);
-
-// Dados da transação
-$orderData = [
-    'amount' => 150.75,
-    'currency' => 'BRL',
-    'customer_email' => 'cliente@empresa.com',
-    'customer_name' => 'Maria Silva',
-    'order_id' => 'PED-' . uniqid(),
-    'description' => 'Compra de produto XYZ'
-];
-
-try {
-    $result = $gateway->sendTransaction($orderData);
-    
-    if ($result['success']) {
-        echo "✅ Transação aprovada!";
-        echo "ID: " . $result['transaction_id'];
-    } else {
-        echo "❌ Erro: " . $result['message'];
-    }
-    
-} catch (Exception $e) {
-    echo "Erro na transação: " . $e->getMessage();
-}
-```
+1. **Busca** pedidos elegíveis no banco
+2. **Monta payload** conforme documentação da API
+3. **Envia** para gateway PAGCOMPLETO
+4. **Processa resposta**:
+   - `Transaction_code = "00"` → Status 2 (Pagamento Identificado)
+   - Qualquer outro código → Status 3 (Pedido Cancelado)
+5. **Salva retorno** em `retorno_intermediador`
+6. **Atualiza status** do pedido
 
 ## 🧪 Testes
 
 ### Executar todos os testes
 
 ```bash
-vendor/bin/phpunit
+vendor/bin/phpunit --testdox
 ```
 
-### Executar teste específico
+### Teste específico de integração
 
 ```bash
-vendor/bin/phpunit tests/PaymentGatewayTest.php
+php test_api.php      # Testa diferentes formatos
+php debug_api.php     # Debug completo da API
 ```
 
-### Executar com cobertura
+## 🗄️ Estrutura do Banco
 
-```bash
-vendor/bin/phpunit --coverage-text
+### Tabelas Principais
+
+- **pedidos** - Pedidos principais
+- **pedidos_pagamentos** - Dados de pagamento e cartão
+- **clientes** - Informações dos clientes  
+- **lojas_gateway** - Relação loja × gateway
+- **pedido_situacao** - Status dos pedidos
+- **formas_pagamento** - Formas de pagamento
+- **gateways** - Gateways disponíveis
+
+### Query Principal
+
+```sql
+SELECT p.*, pp.*, c.*, lg.id_gateway 
+FROM pedidos p
+INNER JOIN pedidos_pagamentos pp ON p.id = pp.id_pedido  
+INNER JOIN clientes c ON p.id_cliente = c.id
+INNER JOIN lojas_gateway lg ON p.id_loja = lg.id_loja
+WHERE p.id_situacao = 1      -- Aguardando Pagamento
+  AND pp.id_formapagto = 3   -- Cartão de Crédito  
+  AND lg.id_gateway = 1      -- PAGCOMPLETO
+  AND pp.retorno_intermediador IS NULL;
 ```
-
-### Cenários de teste cobertos
-
-1. **✅ Transação bem-sucedida** - Validação de resposta positiva da API
-2. **🔒 Token inválido** - Tratamento de erro 401 (Unauthorized)
-3. **❌ Payload inválido** - Tratamento de erro 400 (Bad Request)
-4. **🌐 Falha de conexão** - Simulação de timeout e problemas de rede
-5. **📝 Validação de campos** - Verificação de dados obrigatórios
-6. **📧 Validação de email** - Formato correto de email
-7. **💰 Validação de valor** - Valores positivos e numéricos
 
 ## 📁 Estrutura do Projeto
 
 ```
 pagcompleto-integration/
-├── src/
-│   └── PaymentGateway.php      # Classe principal do gateway
-├── tests/
-│   └── PaymentGatewayTest.php  # Testes unitários completos
-├── public/
-│   └── index.php               # Exemplo de uso
-├── logs/
-│   └── pagcompleto.log         # Logs das transações
-├── vendor/                     # Dependências do Composer
-├── .env                        # Configurações (não versionado)
-├── .env.example               # Exemplo de configuração
-├── composer.json              # Dependências e autoload
-├── phpunit.xml               # Configuração do PHPUnit
-├── CLAUDE.md                 # Guia para Claude Code
-└── README.md                 # Este arquivo
+├── src/                           # Classes principais
+│   ├── PaymentGateway.php        # Integração com API
+│   ├── PedidoProcessor.php       # Lógica de processamento  
+│   └── Database.php              # Conexão PostgreSQL
+├── scripts/                      # Scripts executáveis
+│   ├── processar_pedidos.php     # Processador principal
+│   └── testar_conexao.php        # Teste de conexão
+├── database/                     # Scripts SQL
+│   └── setup.sql                 # Criação das tabelas
+├── tests/                        # Testes unitários
+│   └── PaymentGatewayTest.php    # Suite de testes
+├── public/                       # Exemplos de uso
+│   └── index.php                 # Exemplo básico
+├── logs/                         # Logs do sistema
+│   ├── pagcompleto.log          # Logs da API
+│   └── processamento.log        # Logs do processador
+└── vendor/                       # Dependências
 ```
 
-## 🔧 Configuração Avançada
+## 🔍 Payload da API PAGCOMPLETO
 
-### Variáveis de Ambiente
-
-| Variável | Descrição | Padrão |
-|----------|-----------|---------|
-| `PAGCOMPLETO_TOKEN` | Token JWT de autenticação | - |
-| `PAGCOMPLETO_ENDPOINT` | URL da API | - |
-| `LOG_LEVEL` | Nível de log (debug, info, error) | info |
-| `LOG_FILE` | Caminho do arquivo de log | logs/pagcompleto.log |
-| `APP_ENV` | Ambiente da aplicação | development |
-
-### Personalização de Logs
-
-```php
-// Configurar nível de log
-$gateway = new PaymentGateway($token, $endpoint);
-
-// Visualizar logs
-echo $gateway->getLogs();
-```
-
-## 📊 Estrutura de Resposta
-
-### Resposta de Sucesso
+### Estrutura Conforme Documentação
 
 ```json
 {
-    "success": true,
-    "status_code": 200,
-    "message": "Transação aprovada",
-    "transaction_id": "TXN-123456789",
-    "status": "approved",
-    "data": {
-        "amount": 100.50,
-        "currency": "BRL",
-        "order_id": "PED-abc123"
-    },
-    "timestamp": "2024-01-15 14:30:25"
+  "external_order_id": 98302,
+  "amount": 250.74,
+  "card_number": "5236387041984697",
+  "card_cvv": "319",
+  "card_expiration_date": "0822",
+  "card_holder_name": "Elisa Adriana Barbosa",
+  "customer": {
+    "external_id": "8796",
+    "name": "Emanuelly Alice Alessandra de Paula",
+    "type": "individual",
+    "email": "emanuellyalice@ecompleto.com.br",
+    "documents": [
+      {
+        "type": "cpf",
+        "number": "96446953722"
+      }
+    ],
+    "birthday": "1988-01-18"
+  }
 }
 ```
 
-### Resposta de Erro
+### Resposta da API
 
 ```json
 {
-    "success": false,
-    "status_code": 400,
-    "message": "Dados da transação inválidos",
-    "transaction_id": null,
-    "status": "error",
-    "data": {...},
-    "timestamp": "2024-01-15 14:30:25"
+  "Error": false,
+  "Transaction_code": "00",
+  "Message": "Pagamento Aprovado"
 }
 ```
 
-## 🔐 Segurança
+## 🎯 Códigos de Status
 
-- ✅ Token JWT seguro via variáveis de ambiente
-- ✅ Validação rigorosa de entrada
-- ✅ Logs sem exposição de dados sensíveis
-- ✅ HTTPS obrigatório para API
-- ✅ Sanitização de dados de resposta
+| Código | Descrição | Ação do Sistema |
+|--------|-----------|-----------------|
+| `"00"` | Pagamento Aprovado | Status → 2 (Pagamento Identificado) |
+| Outros | Transação Recusada | Status → 3 (Pedido Cancelado) |
 
-## 🐛 Tratamento de Erros
+## 📊 Monitoramento e Logs
 
-### Tipos de Exceção
+### Logs Disponíveis
 
-- **`ConnectException`** - Problemas de conectividade
-- **`RequestException`** - Erros HTTP (401, 400, 500, etc.)
-- **`Exception`** - Validação de dados e outros erros
+- **`logs/processamento.log`** - Logs do processador de pedidos
+- **`logs/pagcompleto.log`** - Logs da integração com API
 
-### Códigos de Erro Comuns
+### Comandos Úteis
 
-| Código | Significado | Ação |
-|--------|-------------|------|
-| 200 | Sucesso | Transação processada |
-| 400 | Dados inválidos | Verificar payload |
-| 401 | Token inválido | Verificar autenticação |
-| 500 | Erro do servidor | Tentar novamente |
-| Timeout | Falha de conexão | Verificar conectividade |
+```bash
+# Acompanhar processamento em tempo real
+tail -f logs/processamento.log
 
-## 📈 Monitoramento
+# Ver últimos erros
+grep "ERROR" logs/processamento.log | tail -10
 
-### Logs disponíveis
-
-- Requisições completas (payload, headers)
-- Respostas da API
-- Erros e exceções
-- Timestamps detalhados
-
-### Exemplo de entrada no log
-
-```
-[2024-01-15T14:30:25.123456+00:00] pagcompleto.INFO: Enviando transação para PAGCOMPLETO {"url":"https://...","payload":{...}}
-[2024-01-15T14:30:25.456789+00:00] pagcompleto.INFO: Resposta recebida do PAGCOMPLETO {"status_code":200,"response":{...}}
+# Estatísticas do dia
+php scripts/processar_pedidos.php | grep "ESTATÍSTICAS"
 ```
 
-## 🚀 Deploy
-
-### Requisitos de Produção
-
-1. **Servidor web** com PHP 8.0+
-2. **HTTPS obrigatório** para segurança
-3. **Logs rotativos** para gerenciar espaço
-4. **Monitoramento** de erro ativo
+## 🚀 Deploy e Produção
 
 ### Configuração de Produção
 
 ```env
 APP_ENV=production
 LOG_LEVEL=error
-PAGCOMPLETO_TOKEN=seu_token_producao
+DB_HOST=seu-servidor-postgres
+PAGCOMPLETO_TOKEN=token-producao
 ```
 
-## 📞 Suporte
+### Cron Job (Processamento Automático)
 
-Em caso de problemas:
+```bash
+# Processar pedidos a cada 5 minutos
+*/5 * * * * cd /path/to/project && php scripts/processar_pedidos.php >> logs/cron.log 2>&1
+```
 
-1. Verifique os logs em `logs/pagcompleto.log`
-2. Execute os testes: `vendor/bin/phpunit`
-3. Confirme as configurações do `.env`
-4. Verifique conectividade com o endpoint
+## 🔐 Segurança
+
+- ✅ **Dados sensíveis** apenas em variáveis de ambiente
+- ✅ **Prepared statements** para prevenir SQL injection
+- ✅ **Validação rigorosa** de dados de entrada
+- ✅ **Logs sanitizados** sem exposição de dados de cartão
+- ✅ **Conexão segura** com PostgreSQL
+- ✅ **Token JWT** para autenticação na API
+
+## 📞 Suporte e Troubleshooting
+
+### Problemas Comuns
+
+**Erro de conexão PostgreSQL:**
+```bash
+# Verificar se PostgreSQL está rodando
+sudo systemctl status postgresql
+
+# Testar conexão manualmente
+php scripts/testar_conexao.php
+```
+
+**Nenhum pedido para processar:**
+- Verificar se existem pedidos com status "Aguardando Pagamento"
+- Confirmar se a loja está associada ao gateway PAGCOMPLETO
+- Verificar se `retorno_intermediador` está NULL
+
+**Erro na API:**
+- Verificar token JWT no `.env`
+- Conferir endpoint da API
+- Verificar logs em `logs/pagcompleto.log`
+
+## 🏆 Conformidade com Desafio
+
+### ✅ Requisitos Atendidos
+
+- ✅ **Linguagem PHP** - Implementado
+- ✅ **Abranger lojas PAGCOMPLETO** - Filtro por `lojas_gateway`
+- ✅ **Filtrar cartão de crédito + aguardando pagamento** - Query específica
+- ✅ **Atualizar situação conforme API** - Status 2 ou 3
+- ✅ **Cancelar transações recusadas** - Status 3 automático
+- ✅ **Salvar retorno em retorno_intermediador** - Campo atualizado
+- ✅ **Token como query string** - Implementado
+- ✅ **Endpoint correto** - Conforme documentação
+- ✅ **Repositório GitHub** - Disponível
 
 ## 📄 Licença
 
@@ -288,4 +295,7 @@ Este projeto foi desenvolvido como desafio técnico para integração com PAGCOM
 
 ---
 
-**Desenvolvido com ❤️ em PHP 8+**
+**Desenvolvido com ❤️ em PHP 8+ e PostgreSQL**
+
+🤖 Generated with [Claude Code](https://claude.ai/code)  
+Co-Authored-By: Claude <noreply@anthropic.com>

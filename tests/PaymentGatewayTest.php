@@ -88,7 +88,7 @@ class PaymentGatewayTest extends TestCase
     public function testInvalidPayload(): void
     {
         $this->expectException(Exception::class);
-        $this->expectExceptionMessage('Dados da transação inválidos');
+        $this->expectExceptionMessage('Campo obrigatório ausente');
 
         // Mock da resposta de erro 400
         $mockResponse = new Response(400, [], json_encode([

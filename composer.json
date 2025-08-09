@@ -4,6 +4,8 @@
     "type": "project",
     "require": {
         "php": "^8.0",
+        "ext-pdo": "*",
+        "ext-pgsql": "*",
         "vlucas/phpdotenv": "^5.4",
         "guzzlehttp/guzzle": "^7.0",
         "monolog/monolog": "^3.0"
