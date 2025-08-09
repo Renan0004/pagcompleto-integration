@@ -6,40 +6,41 @@ use PagCompleto\PaymentGateway;
 use Dotenv\Dotenv;
 
 try {
-    // Carregar variáveis de ambiente
+    // Carrega as variáveis de ambiente do arquivo .env
     $dotenv = Dotenv::createImmutable(__DIR__ . '/..');
     $dotenv->load();
 
-    // Obter configurações
+    // Obtém as configurações da API do arquivo .env
     $token = $_ENV['PAGCOMPLETO_TOKEN'];
     $endpoint = $_ENV['PAGCOMPLETO_ENDPOINT'];
 
-    // Instanciar o gateway
+    // Cria uma instância do gateway de pagamento
     $gateway = new PaymentGateway($token, $endpoint);
 
-    // Dados de exemplo para teste
+    // Dados de exemplo para teste da integração
     $orderData = [
-        'amount' => 100.50,
-        'currency' => 'BRL',
-        'customer_email' => 'cliente@exemplo.com.br',
-        'customer_name' => 'João Silva',
-        'order_id' => 'ORD-' . uniqid(),
-        'external_order_id' => time() . rand(1000, 9999), // Campo obrigatório da API (formato numérico)
-        'description' => 'Pagamento de teste - Produto XYZ',
-        'payment_method' => 'credit_card',
-        'installments' => 1
+        'amount' => 100.50, // Valor da transação
+        'currency' => 'BRL', // Moeda (obrigatório)
+        'customer_email' => 'cliente@exemplo.com.br', // Email do cliente (obrigatório)
+        'customer_name' => 'João Silva', // Nome do cliente
+        'order_id' => 'ORD-' . uniqid(), // ID único do pedido
+        'external_order_id' => (int)(time() + rand(1000, 9999)), // ID numérico (obrigatório pela API)
+        'description' => 'Pagamento de teste - Produto XYZ', // Descrição do pagamento
+        'payment_method' => 'credit_card', // Forma de pagamento
+        'installments' => 1 // Número de parcelas
     ];
 
     echo "=== PAGCOMPLETO - Teste de Integração ===\n\n";
     echo "Enviando transação:\n";
     echo json_encode($orderData, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) . "\n\n";
 
-    // Enviar transação
+    // Envia a transação para a API PAGCOMPLETO
     $result = $gateway->sendTransaction($orderData);
 
     echo "=== RESULTADO DA TRANSAÇÃO ===\n";
     echo json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) . "\n\n";
 
+    // Verifica se a transação foi processada com sucesso
     if ($result['success']) {
         echo "✅ Transação processada com sucesso!\n";
         echo "ID da Transação: " . ($result['transaction_id'] ?? 'N/A') . "\n";
@@ -52,12 +53,12 @@ try {
 } catch (Exception $e) {
     echo "❌ ERRO: " . $e->getMessage() . "\n\n";
     
-    // Mostrar logs em caso de erro
+    // Exibe os logs mais recentes em caso de erro para facilitar debug
     if (isset($gateway)) {
         echo "=== LOGS ===\n";
         $logs = $gateway->getLogs();
         $logLines = explode("\n", $logs);
-        $recentLogs = array_slice($logLines, -10); // Últimas 10 linhas
+        $recentLogs = array_slice($logLines, -10); // Últimas 10 linhas do log
         echo implode("\n", $recentLogs) . "\n";
     }
 }

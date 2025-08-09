@@ -40,6 +40,7 @@ class Database
     private static function connect(): void
     {
         try {
+            // Monta a string de conexão (DSN) para PostgreSQL
             $dsn = sprintf(
                 'pgsql:host=%s;port=%s;dbname=%s',
                 self::$config['host'],
@@ -47,18 +48,19 @@ class Database
                 self::$config['database']
             );
 
+            // Cria a conexão PDO com configurações de segurança
             self::$connection = new PDO(
                 $dsn,
                 self::$config['username'],
                 self::$config['password'],
                 [
-                    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-                    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                    PDO::ATTR_EMULATE_PREPARES => false,
+                    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, // Lança exceções em erros
+                    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, // Retorna arrays associativos
+                    PDO::ATTR_EMULATE_PREPARES => false, // Usa prepared statements reais
                 ]
             );
 
-            // Definir charset
+            // Define o charset para UTF-8
             self::$connection->exec("SET NAMES 'UTF8'");
             
         } catch (PDOException $e) {
@@ -71,9 +73,10 @@ class Database
      */
     public static function select(string $query, array $params = []): array
     {
+        // Prepara e executa a consulta SELECT
         $stmt = self::getConnection()->prepare($query);
         $stmt->execute($params);
-        return $stmt->fetchAll();
+        return $stmt->fetchAll(); // Retorna todos os resultados
     }
 
     /**
@@ -81,8 +84,9 @@ class Database
      */
     public static function execute(string $query, array $params = []): bool
     {
+        // Prepara e executa consultas de modificação de dados
         $stmt = self::getConnection()->prepare($query);
-        return $stmt->execute($params);
+        return $stmt->execute($params); // Retorna true se bem-sucedido
     }
 
     /**

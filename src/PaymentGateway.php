@@ -43,43 +43,47 @@ class PaymentGateway
     public function sendTransaction(array $orderData): array
     {
         try {
-            // Validar dados obrigatórios
+            // Valida se todos os campos obrigatórios estão presentes
             $this->validateOrderData($orderData);
             
-            // Preparar a URL com o token de acesso
+            // Monta a URL completa com o token JWT como query parameter
             $url = $this->baseUrl . '?accessToken=' . $this->accessToken;
             
-            // Log da requisição
+            // Log da requisição que será enviada
             $this->logger->info('Enviando transação para PAGCOMPLETO', [
                 'url' => $url,
                 'payload' => $orderData
             ]);
 
-            // Fazer a requisição POST
+            // Faz a requisição POST para a API PAGCOMPLETO
             $response = $this->httpClient->post($url, [
-                'json' => $orderData,
+                'json' => $orderData, // Dados serão enviados como JSON
                 'headers' => [
                     'Content-Type' => 'application/json',
                     'Accept' => 'application/json',
                 ]
             ]);
 
+            // Decodifica a resposta JSON da API
             $responseData = json_decode($response->getBody()->getContents(), true);
             
-            // Log da resposta
+            // Log da resposta recebida
             $this->logger->info('Resposta recebida do PAGCOMPLETO', [
                 'status_code' => $response->getStatusCode(),
                 'response' => $responseData
             ]);
 
+            // Processa e retorna a resposta formatada
             return $this->handleResponse($responseData, $response->getStatusCode());
 
         } catch (ConnectException $e) {
+            // Erro de conectividade (timeout, falha de rede, etc.)
             $errorMsg = 'Erro de conexão com o gateway de pagamento: ' . $e->getMessage();
             $this->logger->error($errorMsg);
             throw new Exception($errorMsg);
             
         } catch (RequestException $e) {
+            // Erro na requisição HTTP (4xx, 5xx)
             $statusCode = $e->getResponse() ? $e->getResponse()->getStatusCode() : 0;
             $responseBody = $e->getResponse() ? $e->getResponse()->getBody()->getContents() : '';
             
@@ -89,6 +93,7 @@ class PaymentGateway
                 'response' => $responseBody
             ]);
 
+            // Trata diferentes tipos de erro baseado no status code
             if ($statusCode === 401) {
                 throw new Exception('Token de acesso inválido ou expirado');
             } elseif ($statusCode === 400) {
@@ -98,6 +103,7 @@ class PaymentGateway
             }
             
         } catch (Exception $e) {
+            // Qualquer outro erro não tratado
             $this->logger->error('Erro inesperado', ['error' => $e->getMessage()]);
             throw $e;
         }
@@ -131,20 +137,22 @@ class PaymentGateway
      */
     private function validateOrderData(array $orderData): void
     {
+        // Lista dos campos obrigatórios para a API
         $requiredFields = ['amount', 'currency', 'customer_email'];
         
+        // Verifica se todos os campos obrigatórios estão presentes
         foreach ($requiredFields as $field) {
             if (!isset($orderData[$field]) || empty($orderData[$field])) {
                 throw new Exception("Campo obrigatório ausente: {$field}");
             }
         }
 
-        // Validar formato do email
+        // Valida se o email está no formato correto
         if (!filter_var($orderData['customer_email'], FILTER_VALIDATE_EMAIL)) {
             throw new Exception('Email do cliente inválido');
         }
 
-        // Validar valor
+        // Valida se o valor é numérico e positivo
         if (!is_numeric($orderData['amount']) || $orderData['amount'] <= 0) {
             throw new Exception('Valor da transação deve ser um número positivo');
         }

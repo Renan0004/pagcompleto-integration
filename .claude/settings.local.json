@@ -11,7 +11,8 @@
       "Bash(sudo apt install:*)",
       "Bash(sudo systemctl status:*)",
       "Bash(sudo sed:*)",
-      "Bash(php:*)"
+      "Bash(php:*)",
+      "Bash(composer install:*)"
     ],
     "deny": []
   }

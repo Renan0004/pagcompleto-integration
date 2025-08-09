@@ -28,24 +28,30 @@ class PedidoProcessor
      */
     public function processarPedidosPendentes(): array
     {
+        // Inicia o log de processamento
         $this->logger->info('Iniciando processamento de pedidos pendentes');
         
+        // Busca todos os pedidos que atendem aos critérios do desafio
         $pedidos = $this->buscarPedidosPendentes();
         $resultados = [];
 
         $this->logger->info('Encontrados ' . count($pedidos) . ' pedidos para processar');
 
+        // Processa cada pedido individualmente
         foreach ($pedidos as $pedido) {
             try {
+                // Processa o pedido e obtém o resultado
                 $resultado = $this->processarPedido($pedido);
                 $resultados[] = $resultado;
                 
+                // Log de sucesso
                 $this->logger->info('Pedido processado com sucesso', [
                     'pedido_id' => $pedido['id'],
                     'resultado' => $resultado
                 ]);
                 
             } catch (Exception $e) {
+                // Em caso de erro, cria registro de erro
                 $erro = [
                     'pedido_id' => $pedido['id'],
                     'erro' => $e->getMessage(),
@@ -54,10 +60,12 @@ class PedidoProcessor
                 
                 $resultados[] = $erro;
                 
+                // Log do erro
                 $this->logger->error('Erro ao processar pedido', $erro);
             }
         }
 
+        // Log final com estatísticas
         $this->logger->info('Processamento finalizado', [
             'total_pedidos' => count($pedidos),
             'resultados' => $resultados
@@ -111,24 +119,25 @@ class PedidoProcessor
      */
     private function processarPedido(array $pedido): array
     {
-        // Preparar dados para a API
+        // Monta o payload conforme documentação da API PAGCOMPLETO
         $payload = $this->montarPayloadAPI($pedido);
         
-        // Verificar se é ambiente de demonstração/teste
+        // Verifica se é ambiente de demonstração (para dados de teste)
         if ($this->isAmbienteTeste($pedido)) {
             return $this->processarPedidoTeste($pedido, $payload);
         }
         
-        // Enviar para gateway (produção)
+        // Envia para o gateway PAGCOMPLETO (ambiente de produção)
         $resultado = $this->gateway->sendTransaction($payload);
         
-        // Salvar retorno no banco
+        // Salva o retorno da API no campo retorno_intermediador
         $this->salvarRetornoIntermediador($pedido['pagamento_id'], $resultado['data']);
         
-        // Atualizar status do pedido conforme resultado
+        // Determina novo status baseado no código de retorno da API
         $novoStatus = $this->determinarNovoStatus($resultado);
         $this->atualizarStatusPedido($pedido['id'], $novoStatus);
         
+        // Retorna resultado do processamento
         return [
             'pedido_id' => $pedido['id'],
             'pagamento_id' => $pedido['pagamento_id'],
@@ -145,34 +154,35 @@ class PedidoProcessor
      */
     private function montarPayloadAPI(array $pedido): array
     {
-        // Formatar data de vencimento do cartão (MMYY para MM/YY)
+        // Converte formato do vencimento: de MMYY para MMYY (mantém o formato original)
         $vencimento = $pedido['vencimento'];
         $cardExpirationDate = substr($vencimento, 0, 2) . substr($vencimento, -2);
         
-        // Formatar data de nascimento
+        // Converte data de nascimento para formato Y-m-d
         $dataNasc = date('Y-m-d', strtotime($pedido['data_nasc']));
         
+        // Monta payload conforme especificação da API
         return [
-            'external_order_id' => (int)$pedido['id'], // INT conforme documentação
-            'amount' => (float)$pedido['valor_total'],
-            'currency' => 'BRL', // Campo obrigatório
-            'customer_email' => $pedido['email'], // Campo para validação
-            'card_number' => $pedido['num_cartao'],
-            'card_cvv' => $pedido['codigo_verificacao'],
-            'card_expiration_date' => $cardExpirationDate,
-            'card_holder_name' => $pedido['nome_portador'],
+            'external_order_id' => (int)$pedido['id'], // ID do pedido (deve ser integer)
+            'amount' => (float)$pedido['valor_total'], // Valor total do pedido
+            'currency' => 'BRL', // Moeda brasileira (obrigatório)
+            'customer_email' => $pedido['email'], // Email para validação
+            'card_number' => $pedido['num_cartao'], // Número do cartão
+            'card_cvv' => $pedido['codigo_verificacao'], // CVV do cartão
+            'card_expiration_date' => $cardExpirationDate, // Vencimento MMYY
+            'card_holder_name' => $pedido['nome_portador'], // Nome no cartão
             'customer' => [
-                'external_id' => (string)$pedido['id_cliente'],
-                'name' => $pedido['cliente_nome'],
-                'type' => 'individual',
-                'email' => $pedido['email'],
+                'external_id' => (string)$pedido['id_cliente'], // ID do cliente
+                'name' => $pedido['cliente_nome'], // Nome completo
+                'type' => 'individual', // Tipo de pessoa (sempre individual)
+                'email' => $pedido['email'], // Email do cliente
                 'documents' => [
                     [
-                        'type' => 'cpf',
-                        'number' => $pedido['cpf_cnpj']
+                        'type' => 'cpf', // Tipo do documento
+                        'number' => $pedido['cpf_cnpj'] // CPF/CNPJ
                     ]
                 ],
-                'birthday' => $dataNasc
+                'birthday' => $dataNasc // Data de nascimento
             ]
         ];
     }
@@ -182,17 +192,21 @@ class PedidoProcessor
      */
     private function determinarNovoStatus(array $resultado): int
     {
+        // Se a requisição não teve sucesso, cancela o pedido
         if (!$resultado['success']) {
-            return 3; // Pedido Cancelado
+            return 3; // Status 3 = Pedido Cancelado
         }
         
+        // Obtém o código de transação da resposta da API
         $transactionCode = $resultado['data']['Transaction_code'] ?? '';
         
+        // Código "00" = Pagamento Aprovado
         if ($transactionCode === '00') {
-            return 2; // Pagamento Identificado
+            return 2; // Status 2 = Pagamento Identificado
         }
         
-        return 3; // Pedido Cancelado (qualquer outro código)
+        // Qualquer outro código = Transação recusada
+        return 3; // Status 3 = Pedido Cancelado
     }
 
     /**
