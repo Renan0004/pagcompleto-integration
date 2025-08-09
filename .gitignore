@@ -1,0 +1,30 @@
+# Dependências
+/vendor/
+
+# Configuração local
+.env
+
+# Logs
+/logs/*.log
+/logs/
+
+# Cache do Composer
+composer.lock
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+
+# PHPUnit
+.phpunit.result.cache
+/coverage/
+
+# Temporários
+*.tmp
+*.temp

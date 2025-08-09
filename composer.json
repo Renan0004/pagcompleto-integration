@@ -1,0 +1,30 @@
+{
+    "name": "pagcompleto/payment-integration",
+    "description": "Integração com o gateway de pagamento PAGCOMPLETO",
+    "type": "project",
+    "require": {
+        "php": "^8.0",
+        "vlucas/phpdotenv": "^5.4",
+        "guzzlehttp/guzzle": "^7.0",
+        "monolog/monolog": "^3.0"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^10.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "PagCompleto\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "PagCompleto\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
